@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Engineering Productivity App</title>
+
+<!-- FullCalendar CSS -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- jsPDF for PDF generation -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+:root {
+  --primary: #78aca6;
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --text: #1e293b;
+  --muted: #475569;
+  --sidebar-bg: #78aca6;
+  --accent: #f43f5e;
+  --accent2: #10b981;
+}
+
+* { box-sizing: border-box; font-family: Inter, Arial, sans-serif; }
+body { margin:0; display:flex; background:var(--bg); color:var(--text); height:100vh; flex-direction:column; }
+
+.container { display:flex; flex:1; overflow:hidden; }
+
+.sidebar {
+  width:220px; 
+  background:var(--sidebar-bg); 
+  color:white; 
+  padding:20px; 
+  display:flex; 
+  flex-direction:column; 
+  font-weight:bold;
+}
+.sidebar h2 { margin-top:0; margin-bottom:20px; font-size:20px; text-align:center; }
+.sidebar img { width:80px; margin-bottom:10px; display:block; margin-left:auto; margin-right:auto; border-radius:50%; }
+.sidebar button:not(.chatbot-toggle) { 
+  background:transparent; 
+  color:white; 
+  border:none; 
+  margin:8px 0; 
+  cursor:pointer; 
+  text-align:left; 
+  padding:10px; 
+  border-radius:6px; 
+  font-weight:bold; 
+}
+.sidebar button:not(.chatbot-toggle):hover { background: rgba(255,255,255,0.2); }
+
+/* Chatbot Button - Pushed to bottom */
+.chatbot-toggle {
+  margin-top: auto;
+  background: rgba(255,255,255,0.3);
+  color: white;
+  border: none;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: bold;
+  font-size: 14px;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.chatbot-panel {
+  background: #ffffff;
+  border-radius: 8px;
+  margin-top: 10px;
+  padding: 15px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  display: none;
+  flex-direction: column;
+  max-height: 350px;
+  overflow: hidden;
+}
+
+.chatbot-header {
+  font-weight: bold;
+  color: var(--sidebar-bg);
+  margin-bottom: 10px;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chatbot-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  background: #f8fafc;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  max-height: 220px;
+}
+
+.message {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  max-width: 85%;
+  word-wrap: break-word;
+  font-size: 14px;
+}
+
+.user-message {
+  background: var(--primary);
+  color: white;
+  margin-left: auto;
+  text-align: right;
+}
+
+.bot-message {
+  background: white;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.chat-input {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input input {
+  flex: 1;
+  border: 1px solid #cbd5f5;
+  border-radius: 20px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.chat-input button {
+  background: var(--primary);
+  color: white;
+  border: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.main { flex:1; overflow-y:auto; padding:20px; }
+
+.card { background:var(--card); padding:20px; border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,0.08); margin-bottom:20px; }
+h2,h3 { margin-top:0; }
+label { font-weight:600; font-size:14px; }
+input, select, button, textarea { width:100%; padding:10px; margin-top:6px; margin-bottom:14px; border-radius:8px; border:1px solid #cbd5f5; }
+button { background:var(--primary); color:white; border:none; cursor:pointer; font-weight:bold; }
+button.secondary { background:white; color:var(--primary); border:1px solid var(--primary); }
+.hidden { display:none; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+.subject { padding:14px; border:1px solid #e2e8f0; border-radius:10px; }
+.badge { font-size:12px; color:white; background:var(--accent); padding:3px 8px; border-radius:6px; display:inline-block; }
+.progress-bar { background:#e2e8f0; border-radius:10px; overflow:hidden; height:16px; margin-bottom:10px; }
+.progress-bar-inner { background:var(--primary); height:100%; width:0%; text-align:center; color:white; font-size:12px; line-height:16px; }
+
+#calendar { 
+  height: 500px !important; 
+  width: 100%;
+  border:1px solid #cbd5f5; 
+  border-radius:8px; 
+  padding:10px; 
+  background:#ffffff; 
+  margin-top:20px; 
+}
+
+#calendar .fc {
+  height: 100%;
+}
+
+#calendar .fc-scroller {
+  overflow-y: auto;
+}
+
+footer { text-align:center; padding:10px; background:#78aca6; color:white; }
+</style>
+</head>
+<body>
+<!-- AUTH WRAPPER -->
+<div id="authWrapper">
+
+  <!-- SIGNUP PAGE -->
+  <div id="signupPage" class="card" style="max-width:420px;margin:80px auto;">
+    <h2>Student Signup</h2>
+    <label>Full Name</label>
+    <input placeholder="Enter full name">
+    <label>Email</label>
+    <input type="email" placeholder="Enter email">
+    <label>Password</label>
+    <input type="password" placeholder="Create password">
+    <button onclick="goToApp()">Sign Up</button>
+    <button class="secondary" onclick="switchAuth('signupPage','loginPage')">
+      Already Logged In?
+    </button>
+  </div>
+
+  <!-- LOGIN PAGE -->
+  <div id="loginPage" class="card hidden" style="max-width:420px;margin:80px auto;">
+    <h2>Student Login</h2>
+    <label>Email</label>
+    <input type="email" placeholder="Enter email">
+    <label>Password</label>
+    <input type="password" placeholder="Enter password">
+    <button onclick="goToApp()">Login</button>
+    <button class="secondary" onclick="switchAuth('loginPage','signupPage')">
+      Back to Signup
+    </button>
+  </div>
+
+</div>
+
+<div class="container hidden" id="mainApp">
+
+<div class="sidebar">
+  <img src="C:\Users\Khushi Deshmukh\Downloads\UMIT_logo.jpg" alt="booster">
+  <h2>Student Portal</h2>
+  <button onclick="showSection('dashboardSection')">Dashboard</button>
+  <button onclick="showSection('calendarSection')">Calendar</button>
+  <button onclick="showSection('tasksSection')">Tasks</button>
+  <button onclick="showSection('feesSection')">Fees</button>
+  <button onclick="showSection('attendanceSection')">Attendance</button>
+  <button onclick="showSection('professorsSection')">Professors</button>
+  <button onclick="showSection('eventsSection')">Upcoming Events</button>
+  
+  <!-- Chatbot Toggle Button -->
+  <button class="chatbot-toggle" onclick="toggleChatbot()">💬 AI Assistant</button>
+  
+  <!-- Chatbot Panel - Fixed inside sidebar -->
+  <div id="chatbotPanel" class="chatbot-panel">
+    <div class="chatbot-header">
+      College AI Assistant
+      <button class="chatbot-close" onclick="closeChatbot()" title="Close">×</button>
+    </div>
+    <div id="chatMessages" class="chat-messages">
+      <div class="message bot-message">Hi! Ask me about attendance, fees, subjects, or events.</div>
+    </div>
+    <div class="chat-input">
+      <input id="chatInput" placeholder="Ask me anything..." onkeypress="handleKeyPress(event)">
+      <button onclick="sendMessage()">→</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- Dashboard -->
+  <div id="dashboardSection" class="card">
+    <h2>Student Dashboard</h2>
+    <label>Full Name</label>
+    <input id="studentNameInput" placeholder="Enter Name" oninput="updateProgress()">
+    <label>Branch</label>
+    <select id="branchSelect" onchange="updateProgress()">
+      <option>Computer Engineering</option>
+      <option>Computer Science and Technology</option>
+      <option>Data Science</option>
+      <option>Artificial Intelligence</option>
+      <option>ENC</option>
+      <option>IT</option>
+    </select>
+    <label>Semester</label>
+    <select id="semesterSelect" onchange="loadSemester();updateProgress()">
+      <option>Semester 1</option>
+      <option>Semester 2</option>
+      <option>Semester 3</option>
+      <option>Semester 4</option>
+      <option>Semester 5</option>
+      <option>Semester 6</option>
+      <option>Semester 7</option>
+      <option>Semester 8</option>
+    </select>
+    <p>Progress</p>
+    <div class="progress-bar"><div class="progress-bar-inner" id="progressInner">0%</div></div>
+
+    <div class="card">
+      <h3>Theory Subjects</h3>
+      <div class="grid" id="subjects"></div>
+    </div>
+
+    <div class="card">
+      <h3>Labs</h3>
+      <div class="grid" id="labs"></div>
+    </div>
+  </div>
+
+  <!-- Calendar -->
+  <div id="calendarSection" class="card hidden">
+    <h2>Calendar</h2>
+    <button onclick="addCalendarEvent()">+ Add Event</button>
+    <div id="calendar"></div>
+  </div>
+
+  <!-- Tasks -->
+  <div id="tasksSection" class="card hidden">
+    <h2>Tasks</h2>
+    <div class="grid" id="taskGrid"></div>
+    <button onclick="addTask()">+ Add Task</button>
+  </div>
+
+  <!-- Fees -->
+  <div id="feesSection" class="card hidden">
+    <h2>Fees</h2>
+    <label>ID Card Number</label>
+    <input id="studentID" placeholder="Enter your ID">
+    <textarea id="feeDetails" placeholder="Enter Fee Details"></textarea>
+    <button onclick="downloadReceipt()">Download Receipt PDF</button>
+  </div>
+
+  <!-- Attendance -->
+  <div id="attendanceSection" class="card hidden">
+    <h2>Attendance Chart</h2>
+    <canvas id="attendanceChart" height="200"></canvas>
+  </div>
+
+  <!-- Professors -->
+  <div id="professorsSection" class="card hidden">
+    <h2>Professors</h2>
+    <div class="grid" id="professorsGrid"></div>
+  </div>
+
+  <!-- Upcoming Events -->
+  <div id="eventsSection" class="card hidden">
+    <h2>Upcoming College Events</h2>
+    <div id="upcomingEventsList" class="grid"></div>
+  </div>
+
+</div>
+</div>
+
+<footer>
+  © 2026 College Portal | Email: office@umit.sndt.ac.in | Phone: 022-26606040
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+// Sidebar navigation
+function showSection(section) {
+  document.querySelectorAll('.main > div').forEach(div => div.classList.add('hidden'));
+  document.getElementById(section).classList.remove('hidden');
+}
+
+// Chatbot functions - FIXED
+function toggleChatbot() {
+  const panel = document.getElementById('chatbotPanel');
+  panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex';
+}
+
+function closeChatbot() {
+  document.getElementById('chatbotPanel').style.display = 'none';
+}
+
+function handleKeyPress(event) {
+  if (event.key === 'Enter') sendMessage();
+}
+
+const botResponses = {
+  'attendance': '📊 Check your attendance chart in the **Attendance** section. Click bars to update values!',
+  'fees': '💰 Enter your ID card number and fee details in **Fees** section to download receipt PDF.',
+  'subjects': '📚 Select your semester in **Dashboard** to view theory subjects and labs.',
+  'calendar': '📅 Use **Calendar** section to add events or view upcoming college events.',
+  'professor': '👨‍🏫 View professors list in **Professors** section with their subjects and emails.',
+  'events': '🎉 Upcoming events are listed in **Events** section and synced to calendar.',
+  'help': '🆘 I can help with: **attendance**, **fees**, **subjects**, **calendar**, **professors**, **events**.',
+  'hi': "👋 Hello! Welcome to your student portal. How can I assist?",
+  'hello': "👋 Hello! Welcome to your student portal. How can I assist?",
+  'bye': '👋 Goodbye! Have a great day studying! 💪'
+};
+
+function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const messages = document.getElementById('chatMessages');
+  const userMessage = input.value.trim();
+  
+  if (!userMessage) return;
+  
+  // Add user message
+  const userDiv = document.createElement('div');
+  userDiv.className = 'message user-message';
+  userDiv.textContent = userMessage;
+  messages.appendChild(userDiv);
+  
+  input.value = '';
+  messages.scrollTop = messages.scrollHeight;
+  
+  // Bot response
+  setTimeout(() => {
+    let response = "I can help with **attendance**, **fees**, **subjects**, **calendar**, **professors**, or **events**. Type '**help**' for options.";
+    const lowerMsg = userMessage.toLowerCase();
+    
+    for (let key in botResponses) {
+      if (lowerMsg.includes(key)) {
+        response = botResponses[key];
+        break;
+      }
+    }
+    
+    const botDiv = document.createElement('div');
+    botDiv.className = 'message bot-message';
+    botDiv.innerHTML = response; // Allow HTML for emojis and bold
+    messages.appendChild(botDiv);
+    messages.scrollTop = messages.scrollHeight;
+  }, 600);
+}
+
+// Progress calculation
+function updateProgress() {
+  const name = document.getElementById('studentNameInput').value;
+  const branch = document.getElementById('branchSelect').value;
+  const semester = document.getElementById('semesterSelect').value;
+  const attendanceData = window.attendanceValues || [];
+  let percent = 0;
+  if(name) percent += 20;
+  if(branch) percent += 20;
+  if(semester) percent += 20;
+  if(attendanceData.length) percent += Math.floor(attendanceData.reduce((a,b)=>a+b,0)/attendanceData.length*0.4);
+  const bar = document.getElementById('progressInner');
+  bar.style.width = percent + '%';
+  bar.innerText = percent + '%';
+}
+
+// Semester subjects data
+const semesterSubjects = {
+  "Semester 1": { theory:["Mathematics I", "Chemistry", "Digital Electronics", "IPDC", "IWP"], labs: ["Chemistry Lab", "DE Lab", "IWP Lab"] },
+  "Semester 2": { theory: ["Mathematics II", "Physics", "Basic Electronics", "MAD", "PPS","IKS"], labs: ["Physics Lab", "BEE Lab", "PPS Lab"] },
+  "Semester 3": { theory: ["DSA", "DM", "CDA", "FODS", "ACCOUNTS"], labs: ["DSA Lab", "FODS Lab", "CDA Lab"] },
+  "Semester 4": { theory: ["DAA", "DBMS", "Operating System", "Java Programming", "Probability & Statistics"], labs: ["DAA Lab", "DBMS Lab", "JP Lab"] },
+  "Semester 5": { theory: ["Data Science", "Architecture of data processing", "AI", "Cloud Network", "Digital Image Videoprocessing","Drone technology "], labs: ["AI Lab", "drone technology Lab", "Coumpter network Lab"] },
+  "Semester 6": { theory: ["Advanced Java Programming", "Block Chain ", "Cyber scrurity", "Computer vision", "Machine learning and compgutin","software modling and engineering"], labs: ["Advanced Java Programming Lab", "Block Chain Lab", "Cyber scrurity Lab","Computer vision Lab","Machine learning and compgutinLab","software modling and engineering lab"] },
+  "Semester 7": { theory: ["Business intel with DA", "Data science in Cloud Computing", "Natural language processing", "Social media anlaytics"], labs:["Business intel with DA Lab", "Data science in Cloud Computing Lab", "Natural language processing Lab", "Social media anlaytics Lab"] },
+  "Semester 8": { theory: ["Cyber Law Ethits ", "PROJECTS"], labs: ["CCyber Law Ethits Lab"] }
+};
+
+// Load semester subjects and attendance chart
+let attendanceChart;
+window.attendanceValues = [];
+function loadSemester() {
+  const semester = document.getElementById('semesterSelect').value;
+  const subjectsData = semesterSubjects[semester];
+  const sDiv = document.getElementById("subjects");
+  const lDiv = document.getElementById("labs");
+  sDiv.innerHTML = "";
+  lDiv.innerHTML = "";
+  subjectsData.theory.forEach(s => { sDiv.innerHTML += `<div class="subject">${s}<br><span class="badge">Theory</span></div>`; });
+  subjectsData.labs.forEach(l => { lDiv.innerHTML += `<div class="subject">${l}<br><span class="badge">Lab</span></div>`; });
+  
+  // Attendance chart data
+  const labels = subjectsData.theory;
+  const data = labels.map(_=> Math.floor(Math.random()*31)+70);
+  window.attendanceValues = [...data];
+
+  const ctx = document.getElementById('attendanceChart').getContext('2d');
+  if(attendanceChart) attendanceChart.destroy();
+  attendanceChart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets:[{ label:'Attendance %', data, backgroundColor:'rgba(37,99,235,0.7)', borderColor:'rgba(37,99,235,1)', borderWidth:1 }] },
+    options: {
+      scales:{ y:{ beginAtZero:true, max:100 } },
+      onClick:(evt, elements)=>{
+        if(elements.length>0){
+          const idx = elements[0].index;
+          let newVal = prompt("Update attendance % for "+labels[idx], attendanceChart.data.datasets[0].data[idx]);
+          if(newVal!==null){
+            attendanceChart.data.datasets[0].data[idx] = parseInt(newVal);
+            window.attendanceValues[idx] = parseInt(newVal);
+            attendanceChart.update();
+            updateProgress();
+          }
+        }
+      }
+    }
+  });
+  updateProgress();
+}
+
+// Tasks
+function addTask() {
+  const grid = document.getElementById('taskGrid');
+  const taskDiv = document.createElement('div');
+  taskDiv.className = 'subject';
+  taskDiv.innerHTML = 'New Task <br><span class="badge">Task</span>';
+  grid.appendChild(taskDiv);
+}
+
+// Fees PDF generation
+function downloadReceipt(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const id = document.getElementById('studentID').value;
+  const details = document.getElementById('feeDetails').value;
+  doc.text("Fee Receipt", 20, 20);
+  doc.text(`ID: ${id}`, 20, 30);
+  doc.text(`Details: ${details}`, 20, 40);
+  doc.save('FeeReceipt.pdf');
+}
+
+// FullCalendar initialization
+let calendar;
+document.addEventListener('DOMContentLoaded', function() {
+  const calendarEl = document.getElementById('calendar');
+  calendar = new FullCalendar.Calendar(calendarEl, {
+    initialView: 'dayGridMonth',
+    headerToolbar: { left:'prev,next today', center:'title', right:'dayGridMonth,timeGridWeek,timeGridDay' },
+    height: '100%',
+    editable: true,
+    selectable: true,
+    select: function(info) {
+      let title = prompt('Event Title:');
+      if(title){
+        calendar.addEvent({ title, start: info.start, end: info.end, allDay: info.allDay });
+      }
+    }
+  });
+  calendar.render();
+});
+
+// Add calendar event
+function addCalendarEvent(){
+  let dateStr = prompt("Enter date & time (YYYY-MM-DD HH:MM) e.g. 2026-01-20 14:30:");
+  let title = prompt("Event Title:");
+  if(dateStr && title){
+    let start = new Date(dateStr);
+    if(!isNaN(start)) calendar.addEvent({ title, start });
+    else alert("Invalid date format!");
+  }
+}
+
+// Professors data
+const professors = [
+  { name: "Dr. Smith", subject:"Mathematics I", email:"smith@college.edu" },
+  { name: "Prof. Johnson", subject:"Chemistry", email:"johnson@college.edu" },
+  { name: "Dr. Williams", subject:"Digital Electronics", email:"williams@college.edu" },
+  { name: "Prof. Brown", subject:"IPDC", email:"brown@college.edu" },
+  { name: "Dr. Jones", subject:"IWP", email:"jones@college.edu" }
+];
+
+function loadProfessors(){
+  const grid = document.getElementById('professorsGrid');
+  grid.innerHTML = "";
+  professors.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'subject';
+    div.innerHTML = `<strong>${p.name}</strong><br>${p.subject}<br><small>${p.email}</small>`;
+    grid.appendChild(div);
+  });
+}
+
+// College events
+const collegeEvents = [
+  { title:"Dance Competition", date:new Date(new Date().setDate(new Date().getDate()+5)) },
+  { title:"Coding Workshop", date:new Date(new Date().setDate(new Date().getDate()+10)) },
+  { title:"Sports Day", date:new Date(new Date().setDate(new Date().getDate()+15)) },
+  { title:"Guest Lecture", date:new Date(new Date().setDate(new Date().getDate()+20)) }
+];
+
+function updateUpcomingEvents(){
+  const listDiv = document.getElementById('upcomingEventsList');
+  listDiv.innerHTML = "";
+  collegeEvents.forEach(ev => {
+    const div = document.createElement('div');
+    div.className = 'subject';
+    const dateStr = ev.date.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+    div.innerHTML = `<strong>${ev.title}</strong><br>${dateStr}`;
+    div.onclick = ()=> calendar.gotoDate(ev.date);
+    listDiv.appendChild(div);
+
+    if(calendar && !calendar.getEvents().some(e => e.title === ev.title && e.start.toDateString() === ev.date.toDateString())){
+      calendar.addEvent({ title: ev.title, start: ev.date });
+    }
+  });
+}
+
+// Auth functions
+function switchAuth(hide, show) {
+  document.getElementById(hide).classList.add('hidden');
+  document.getElementById(show).classList.remove('hidden');
+}
+
+function goToApp() {
+  document.getElementById('authWrapper').classList.add('hidden');
+  document.getElementById('mainApp').classList.remove('hidden');
+}
+
+// Initialize app
+loadSemester();
+updateProgress();
+loadProfessors();
+updateUpcomingEvents();
+</script>
+</body>
+</html>
